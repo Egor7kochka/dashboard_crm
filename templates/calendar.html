@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Календарь - Детейлинг CRM</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Подключаем FullCalendar -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/ru.min.js"></script>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="logo">
+            <i class="fas fa-car"></i>
+            <h2>Детейлинг CRM</h2>
+        </div>
+        <nav>
+            <a href="/"><i class="fas fa-home"></i> Главная</a>
+            <a href="/clients"><i class="fas fa-users"></i> Клиенты</a>
+            <a href="/orders"><i class="fas fa-clipboard-list"></i> Заказы</a>
+            <a href="/calendar" class="active"><i class="fas fa-calendar-alt"></i> Календарь</a>
+            <a href="/materials"><i class="fas fa-boxes"></i> Склад</a>
+        </nav>
+    </div>
+
+    <div class="main-content">
+        <header>
+            <h1>Календарь записей</h1>
+            <div>
+                <button class="btn-primary" onclick="showAddAppointmentModal()">
+                    <i class="fas fa-plus"></i> Новая запись
+                </button>
+                <button class="btn-secondary" onclick="window.location.href='/orders'">
+                    <i class="fas fa-list"></i> Список заказов
+                </button>
+            </div>
+        </header>
+
+        <div class="calendar-controls">
+            <div class="view-selector">
+                <button class="btn-small" onclick="changeView('dayGridMonth')">
+                    <i class="fas fa-calendar-alt"></i> Месяц
+                </button>
+                <button class="btn-small" onclick="changeView('timeGridWeek')">
+                    <i class="fas fa-calendar-week"></i> Неделя
+                </button>
+                <button class="btn-small" onclick="changeView('timeGridDay')">
+                    <i class="fas fa-calendar-day"></i> День
+                </button>
+            </div>
+            
+            <div class="date-navigation">
+                <button class="btn-small" onclick="calendar.prev()">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+                <span id="current-date-range"></span>
+                <button class="btn-small" onclick="calendar.next()">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+                <button class="btn-small" onclick="calendar.today()">
+                    <i class="fas fa-calendar-day"></i> Сегодня
+                </button>
+            </div>
+            
+            <div class="filter-status">
+                <select id="status-filter" onchange="filterCalendar()">
+                    <option value="all">Все статусы</option>
+                    <option value="new">Новые</option>
+                    <option value="in_progress">В работе</option>
+                    <option value="completed">Завершённые</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="calendar-container">
+            <div id="calendar"></div>
+        </div>
+
+        <div class="calendar-sidebar">
+            <h3>Сегодня <span id="today-date"></span></h3>
+            <div class="today-stats">
+                <div class="today-stat">
+                    <span class="stat-number" id="today-total">0</span>
+                    <span class="stat-label">Всего записей</span>
+                </div>
+                <div class="today-stat">
+                    <span class="stat-number" id="today-in-progress">0</span>
+                    <span class="stat-label">В работе</span>
+                </div>
+                <div class="today-stat">
+                    <span class="stat-number" id="today-completed">0</span>
+                    <span class="stat-label">Завершено</span>
+                </div>
+            </div>
+            
+            <h4>Ближайшие записи:</h4>
+            <div id="upcoming-appointments">
+                <!-- Ближайшие записи будут здесь -->
+            </div>
+            
+            <div class="time-slots-info">
+                <h4>Рабочее время:</h4>
+                <p>🟢 09:00-13:00 - Утро (4 слота)</p>
+                <p>🟡 13:00-14:00 - Обед (нет записей)</p>
+                <p>🟢 14:00-19:00 - Вечер (5 слотов)</p>
+                <p>Всего слотов в день: 9</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно создания записи -->
+    <div id="add-appointment-modal" class="modal">
+        <div class="modal-content wide-modal">
+            <div class="modal-header">
+                <h3>Новая запись в календаре</h3>
+                <span class="close" onclick="closeAddAppointmentModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="appointment-form">
+                    <div class="form-section">
+                        <h4>1. Выберите клиента</h4>
+                        <div class="form-group">
+                            <select id="appointment-client" onchange="loadClientCars()">
+                                <option value="">Выберите клиента</option>
+                            </select>
+                            <button type="button" class="btn-small" onclick="window.open('/clients', '_blank')">
+                                <i class="fas fa-plus"></i> Новый клиент
+                            </button>
+                        </div>
+                        
+                        <div class="form-group" id="client-cars-container" style="display: none;">
+                            <label>Автомобиль клиента:</label>
+                            <select id="appointment-car">
+                                <option value="">Выберите автомобиль</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-section">
+                        <h4>2. Выберите услуги</h4>
+                        <div class="services-grid">
+                            <div class="service-option" onclick="selectService('Полировка кузова', 5000, 3)">
+                                <div class="service-icon">
+                                    <i class="fas fa-spray-can"></i>
+                                </div>
+                                <div class="service-info">
+                                    <strong>Полировка кузова</strong>
+                                    <p>От 3 часов</p>
+                                    <span class="service-price">от 5 000 ₽</span>
+                                </div>
+                            </div>
+                            
+                            <div class="service-option" onclick="selectService('Химчистка салона', 8000, 4)">
+                                <div class="service-icon">
+                                    <i class="fas fa-soap"></i>
+                                </div>
+                                <div class="service-info">
+                                    <strong>Химчистка салона</strong>
+                                    <p>От 4 часов</p>
+                                    <span class="service-price">от 8 000 ₽</span>
+                                </div>
+                            </div>
+                            
+                            <div class="service-option" onclick="selectService('Нанесение керамики', 15000, 6)">
+                                <div class="service-icon">
+                                    <i class="fas fa-layer-group"></i>
+                                </div>
+                                <div class="service-info">
+                                    <strong>Керамическое покрытие</strong>
+                                    <p>От 6 часов</p>
+                                    <span class="service-price">от 15 000 ₽</span>
+                                </div>
+                            </div>
+                            
+                            <div class="service-option" onclick="selectService('Комплексный детейлинг', 12000, 5)">
+                                <div class="service-icon">
+                                    <i class="fas fa-star"></i>
+                                </div>
+                                <div class="service-info">
+                                    <strong>Комплексный детейлинг</strong>
+                                    <p>От 5 часов</p>
+                                    <span class="service-price">от 12 000 ₽</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="selected-services" id="selected-services">
+                            <h5>Выбранные услуги:</h5>
+                            <div id="services-list"></div>
+                            <div class="service-total">
+                                <strong>Итого:</strong>
+                                <span id="total-price">0 ₽</span>
+                                <span id="total-duration">0 часов</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-section">
+                        <h4>3. Дата и время</h4>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Дата *</label>
+                                <input type="date" id="appointment-date" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Время начала *</label>
+                                <select id="appointment-time" required>
+                                    <option value="">Выберите время</option>
+                                    <option value="09:00">09:00</option>
+                                    <option value="10:00">10:00</option>
+                                    <option value="11:00">11:00</option>
+                                    <option value="12:00">12:00</option>
+                                    <option value="14:00">14:00</option>
+                                    <option value="15:00">15:00</option>
+                                    <option value="16:00">16:00</option>
+                                    <option value="17:00">17:00</option>
+                                    <option value="18:00">18:00</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Продолжительность</label>
+                                <input type="text" id="appointment-duration" value="3 часа" readonly>
+                            </div>
+                        </div>
+                        
+                        <div class="time-slots">
+                            <h5>Доступные слоты на <span id="slots-date"></span>:</h5>
+                            <div id="available-slots"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-section">
+                        <h4>4. Дополнительно</h4>
+                        <div class="form-group">
+                            <label>Ответственный мастер</label>
+                            <select id="appointment-master">
+                                <option value="1">Алексей (специалист по полировке)</option>
+                                <option value="2">Иван (специалист по химчистке)</option>
+                                <option value="3">Михаил (универсал)</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Примечания</label>
+                            <textarea id="appointment-notes" rows="3" placeholder="Особенности автомобиля, пожелания клиента..."></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeAddAppointmentModal()">Отмена</button>
+                <button class="btn-primary" onclick="saveAppointment()">
+                    <i class="fas fa-calendar-plus"></i> Создать запись
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно просмотра записи -->
+    <div id="view-appointment-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Информация о записи</h3>
+                <span class="close" onclick="closeViewAppointmentModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div id="appointment-details">
+                    <!-- Детали записи будут здесь -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeViewAppointmentModal()">Закрыть</button>
+                <button class="btn-warning" id="edit-appointment-btn">Редактировать</button>
+                <button class="btn-danger" id="cancel-appointment-btn">Отменить запись</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+    <script>
+        let calendar;
+        let selectedServices = [];
+        let selectedDate = '';
+        let selectedTime = '';
+        
+        // Инициализация календаря
+        document.addEventListener('DOMContentLoaded', function() {
+            // Инициализируем FullCalendar
+            const calendarEl = document.getElementById('calendar');
+            
+            calendar = new FullCalendar.Calendar(calendarEl, {
+                initialView: 'timeGridWeek',
+                locale: 'ru',
+                headerToolbar: false, // Скрываем стандартный тулбар
+                slotMinTime: '09:00:00',
+                slotMaxTime: '19:00:00',
+                allDaySlot: false,
+                weekends: false, // Без выходных
+                slotDuration: '01:00:00',
+                eventTimeFormat: {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false
+                },
+                events: function(fetchInfo, successCallback, failureCallback) {
+                    // Загружаем события с сервера
+                    fetch('/api/orders')
+                        .then(response => response.json())
+                        .then(orders => {
+                            const events = orders.map(order => ({
+                                id: order.id,
+                                title: `${order.client_name} - ${order.service}`,
+                                start: `${order.date}T${order.time}`,
+                                end: calculateEndTime(order.date, order.time, 3), // 3 часа по умолчанию
+                                backgroundColor: getStatusColor(order.status),
+                                borderColor: getStatusColor(order.status),
+                                extendedProps: order
+                            }));
+                            successCallback(events);
+                        })
+                        .catch(error => {
+                            console.error('Ошибка загрузки событий:', error);
+                            // Демо-данные
+                            successCallback(getDemoEvents());
+                        });
+                },
+                eventClick: function(info) {
+                    showAppointmentDetails(info.event);
+                },
+                dateClick: function(info) {
+                    selectedDate = info.dateStr.split('T')[0];
+                    selectedTime = info.dateStr.split('T')[1].substring(0, 5);
+                    showAddAppointmentModal();
+                    document.getElementById('appointment-date').value = selectedDate;
+                    document.getElementById('appointment-time').value = selectedTime;
+                    loadAvailableSlots(selectedDate);
+                },
+                datesSet: function(info) {
+                    updateDateRange(info);
+                }
+            });
+            
+            calendar.render();
+            
+            // Устанавливаем сегодняшнюю дату
+            const today = new Date();
+            document.getElementById('today-date').textContent = today.toLocaleDateString('ru-RU');
+            
+            // Загружаем данные для сайдбара
+            loadTodayStats();
+            loadUpcomingAppointments();
+            loadClientsForSelect();
+            
+            // Загружаем доступные слоты на сегодня
+            loadAvailableSlots(today.toISOString().split('T')[0]);
+        });
+        
+        // Функции для работы с календарем
+        function changeView(viewName) {
+            calendar.changeView(viewName);
+        }
+        
+        function updateDateRange(info) {
+            const start = info.start;
+            const end = info.end;
+            const view = calendar.view;
+            
+            let dateRange = '';
+            
+            if (view.type === 'dayGridMonth') {
+                dateRange = start.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+            } else if (view.type === 'timeGridWeek') {
+                const weekStart = start.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+                const weekEnd = new Date(end.getTime() - 86400000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+                dateRange = `${weekStart} - ${weekEnd}`;
+            } else {
+                dateRange = start.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+            }
+            
+            document.getElementById('current-date-range').textContent = dateRange;
+        }
+        
+        function filterCalendar() {
+            const status = document.getElementById('status-filter').value;
+            calendar.refetchEvents();
+        }
+        
+        // Работа с записями
+        function showAddAppointmentModal() {
+            // Устанавливаем сегодняшнюю дату по умолчанию
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('appointment-date').value = today;
+            document.getElementById('slots-date').textContent = formatDate(today);
+            
+            // Сбрасываем выбранные услуги
+            selectedServices = [];
+            updateSelectedServices();
+            
+            document.getElementById('add-appointment-modal').style.display = 'block';
+            loadAvailableSlots(today);
+        }
+        
+        function closeAddAppointmentModal() {
+            document.getElementById('add-appointment-modal').style.display = 'none';
+        }
+        
+        function showAppointmentDetails(event) {
+            const order = event.extendedProps;
+            
+            const details = `
+                <div class="appointment-detail">
+                    <div class="detail-header">
+                        <span class="status-badge ${order.status}">${getStatusText(order.status)}</span>
+                        <h4>${order.service}</h4>
+                    </div>
+                    
+                    <div class="detail-info">
+                        <p><strong>Клиент:</strong> ${order.client_name}</p>
+                        <p><strong>Телефон:</strong> ${order.client_phone}</p>
+                        <p><strong>Дата и время:</strong> ${order.date} ${order.time}</p>
+                        <p><strong>Стоимость:</strong> ${order.price} ₽</p>
+                        ${order.notes ? `<p><strong>Примечания:</strong> ${order.notes}</p>` : ''}
+                    </div>
+                    
+                    <div class="detail-actions">
+                        <button class="btn-small ${order.status === 'new' ? 'btn-primary' : 'btn-secondary'}" 
+                                onclick="changeAppointmentStatus(${order.id}, 'in_progress')"
+                                ${order.status !== 'new' ? 'disabled' : ''}>
+                            Начать работу
+                        </button>
+                        <button class="btn-small ${order.status === 'in_progress' ? 'btn-success' : 'btn-secondary'}" 
+                                onclick="changeAppointmentStatus(${order.id}, 'completed')"
+                                ${order.status !== 'in_progress' ? 'disabled' : ''}>
+                            Завершить
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('appointment-details').innerHTML = details;
+            document.getElementById('view-appointment-modal').style.display = 'block';
+            
+            // Настраиваем кнопки
+            document.getElementById('edit-appointment-btn').onclick = function() {
+                editAppointment(order.id);
+            };
+            
+            document.getElementById('cancel-appointment-btn').onclick = function() {
+                cancelAppointment(order.id);
+            };
+        }
+        
+        function closeViewAppointmentModal() {
+            document.getElementById('view-appointment-modal').style.display = 'none';
+        }
+        
+        // Работа с услугами
+        function selectService(name, price, duration) {
+            const existingService = selectedServices.find(s => s.name === name);
+            
+            if (existingService) {
+                existingService.quantity++;
+            } else {
+                selectedServices.push({
+                    name: name,
+                    price: price,
+                    duration: duration,
+                    quantity: 1
+                });
+            }
+            
+            updateSelectedServices();
+        }
+        
+        function removeService(index) {
+            selectedServices.splice(index, 1);
+            updateSelectedServices();
+        }
+        
+        function updateSelectedServices() {
+            const servicesList = document.getElementById('services-list');
+            const totalPrice = document.getElementById('total-price');
+            const totalDuration = document.getElementById('total-duration');
+            const appointmentDuration = document.getElementById('appointment-duration');
+            
+            servicesList.innerHTML = '';
+            
+            let price = 0;
+            let duration = 0;
+            
+            selectedServices.forEach((service, index) => {
+                const serviceTotal = service.price * service.quantity;
+                price += serviceTotal;
+                duration += service.duration * service.quantity;
+                
+                const serviceElement = document.createElement('div');
+                serviceElement.className = 'selected-service-item';
+                serviceElement.innerHTML = `
+                    <div>
+                        <strong>${service.name}</strong>
+                        <small>×${service.quantity}</small>
+                    </div>
+                    <div>
+                        <span>${serviceTotal} ₽</span>
+                        <button class="btn-tiny btn-danger" onclick="removeService(${index})">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                `;
+                servicesList.appendChild(serviceElement);
+            });
+            
+            totalPrice.textContent = `${price.toLocaleString('ru-RU')} ₽`;
+            totalDuration.textContent = `${duration} часов`;
+            appointmentDuration.value = `${duration} часов`;
+            
+            // Показываем или скрываем блок с выбранными услугами
+            const selectedServicesDiv = document.getElementById('selected-services');
+            selectedServicesDiv.style.display = selectedServices.length > 0 ? 'block' : 'none';
+        }
+        
+        // Вспомогательные функции
+        function calculateEndTime(date, time, durationHours) {
+            const start = new Date(`${date}T${time}`);
+            const end = new Date(start.getTime() + (durationHours * 60 * 60 * 1000));
+            return end.toISOString().split('.')[0];
+        }
+        
+        function getStatusColor(status) {
+            const colors = {
+                'new': '#ff9800',
+                'in_progress': '#2196f3',
+                'completed': '#4caf50',
+                'cancelled': '#f44336'
+            };
+            return colors[status] || '#757575';
+        }
+        
+        function getStatusText(status) {
+            const texts = {
+                'new': 'Новый',
+                'in_progress': 'В работе',
+                'completed': 'Завершён',
+                'cancelled': 'Отменён'
+            };
+            return texts[status] || status;
+        }
+        
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+        }
+        
+        // Загрузка данных
+        async function loadTodayStats() {
+            try {
+                const response = await fetch('/api/orders');
+                const orders = await response.json();
+                
+                const today = new Date().toISOString().split('T')[0];
+                const todayOrders = orders.filter(order => order.date === today);
+                
+                document.getElementById('today-total').textContent = todayOrders.length;
+                document.getElementById('today-in-progress').textContent = 
+                    todayOrders.filter(o => o.status === 'in_progress').length;
+                document.getElementById('today-completed').textContent = 
+                    todayOrders.filter(o => o.status === 'completed').length;
+            } catch (error) {
+                console.error('Ошибка загрузки статистики:', error);
+            }
+        }
+        
+        async function loadUpcomingAppointments() {
+            try {
+                const response = await fetch('/api/orders');
+                const orders = await response.json();
+                
+                // Сортируем по дате и берем ближайшие 5
+                const upcoming = orders
+                    .filter(order => order.status === 'new' || order.status === 'in_progress')
+                    .sort((a, b) => new Date(`${a.date}T${a.time}`) - new Date(`${b.date}T${b.time}`))
+                    .slice(0, 5);
+                
+                const container = document.getElementById('upcoming-appointments');
+                container.innerHTML = '';
+                
+                if (upcoming.length === 0) {
+                    container.innerHTML = '<p class="no-data">Нет предстоящих записей</p>';
+                    return;
+                }
+                
+                upcoming.forEach(order => {
+                    const appointment = document.createElement('div');
+                    appointment.className = 'upcoming-appointment';
+                    appointment.innerHTML = `
+                        <div class="upcoming-time">${order.time}</div>
+                        <div class="upcoming-details">
+                            <strong>${order.client_name}</strong>
+                            <p>${order.service}</p>
+                        </div>
+                        <span class="status-small ${order.status}">${getStatusText(order.status)}</span>
+                    `;
+                    container.appendChild(appointment);
+                });
+            } catch (error) {
+                console.error('Ошибка загрузки предстоящих записей:', error);
+            }
+        }
+        
+        async function loadClientsForSelect() {
+            try {
+                const response = await fetch('/api/clients');
+                const clients = await response.json();
+                
+                const select = document.getElementById('appointment-client');
+                select.innerHTML = '<option value="">Выберите клиента</option>';
+                
+                clients.forEach(client => {
+                    const option = document.createElement('option');
+                    option.value = client.id;
+                    option.textContent = `${client.name} (${client.phone})`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Ошибка загрузки клиентов:', error);
+            }
+        }
+        
+        function loadClientCars() {
+            const clientId = document.getElementById('appointment-client').value;
+            const container = document.getElementById('client-cars-container');
+            
+            if (clientId) {
+                // Здесь можно загружать автомобили клиента с сервера
+                // Для демо просто показываем поле
+                container.style.display = 'block';
+            } else {
+                container.style.display = 'none';
+            }
+        }
+        
+        function loadAvailableSlots(date) {
+            const slotsContainer = document.getElementById('available-slots');
+            document.getElementById('slots-date').textContent = formatDate(date);
+            
+            // Генерируем временные слоты (для демо)
+            const timeSlots = [
+                '09:00', '10:00', '11:00', '12:00', 
+                '14:00', '15:00', '16:00', '17:00', '18:00'
+            ];
+            
+            // Для демо отмечаем некоторые слоты как занятые
+            const bookedSlots = ['10:00', '14:00', '16:00'];
+            
+            slotsContainer.innerHTML = '';
+            
+            timeSlots.forEach(slot => {
+                const isBooked = bookedSlots.includes(slot);
+                const slotElement = document.createElement('button');
+                slotElement.type = 'button';
+                slotElement.className = `time-slot ${isBooked ? 'booked' : 'available'}`;
+                slotElement.textContent = slot;
+                slotElement.disabled = isBooked;
+                slotElement.onclick = function() {
+                    document.getElementById('appointment-time').value = slot;
+                    // Снимаем выделение со всех слотов
+                    document.querySelectorAll('.time-slot').forEach(s => s.classList.remove('selected'));
+                    // Выделяем выбранный слот
+                    slotElement.classList.add('selected');
+                };
+                
+                slotsContainer.appendChild(slotElement);
+            });
+        }
+        
+        // Сохранение записи
+        async function saveAppointment() {
+            const clientId = document.getElementById('appointment-client').value;
+            const date = document.getElementById('appointment-date').value;
+            const time = document.getElementById('appointment-time').value;
+            const master = document.getElementById('appointment-master').value;
+            const notes = document.getElementById('appointment-notes').value;
+            
+            if (!clientId || !date || !time) {
+                alert('Заполните обязательные поля (клиент, дата, время)');
+                return;
+            }
+            
+            if (selectedServices.length === 0) {
+                alert('Выберите хотя бы одну услугу');
+                return;
+            }
+            
+            // Создаем заказ
+            const totalPrice = selectedServices.reduce((sum, service) => sum + (service.price * service.quantity), 0);
+            const serviceNames = selectedServices.map(s => `${s.name} ×${s.quantity}`).join(', ');
+            
+            const order = {
+                client_id: clientId,
+                service: serviceNames,
+                date: date,
+                time: time,
+                price: totalPrice,
+                notes: notes,
+                status: 'new'
+            };
+            
+            try {
+                const response = await fetch('/api/orders', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(order)
+                });
+                
+                if (response.ok) {
+                    closeAddAppointmentModal();
+                    calendar.refetchEvents();
+                    loadTodayStats();
+                    loadUpcomingAppointments();
+                    alert('Запись создана успешно!');
+                }
+            } catch (error) {
+                console.error('Ошибка создания записи:', error);
+                alert('Ошибка создания записи');
+            }
+        }
+        
+        function changeAppointmentStatus(orderId, newStatus) {
+            fetch(`/api/orders/${orderId}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: newStatus })
+            })
+            .then(response => {
+                if (response.ok) {
+                    calendar.refetchEvents();
+                    closeViewAppointmentModal();
+                    loadTodayStats();
+                    loadUpcomingAppointments();
+                }
+            })
+            .catch(error => {
+                console.error('Ошибка обновления статуса:', error);
+                alert('Ошибка обновления статуса');
+            });
+        }
+        
+        function editAppointment(orderId) {
+            // Редирект на страницу редактирования заказа
+            window.location.href = `/orders#edit-${orderId}`;
+        }
+        
+        function cancelAppointment(orderId) {
+            if (confirm('Отменить запись? Это действие нельзя отменить.')) {
+                changeAppointmentStatus(orderId, 'cancelled');
+            }
+        }
+        
+        // Демо-данные
+        function getDemoEvents() {
+            const today = new Date();
+            const tomorrow = new Date(today);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            
+            return [
+                {
+                    id: 1,
+                    title: 'Иванов И. - Полировка',
+                    start: `${today.toISOString().split('T')[0]}T10:00`,
+                    end: `${today.toISOString().split('T')[0]}T13:00`,
+                    backgroundColor: '#2196f3',
+                    borderColor: '#2196f3',
+                    extendedProps: {
+                        id: 1,
+                        client_name: 'Иванов Иван',
+                        client_phone: '+79001112233',
+                        service: 'Полировка кузова',
+                        date: today.toISOString().split('T')[0],
+                        time: '10:00',
+                        price: 5000,
+                        status: 'in_progress',
+                        notes: 'BMW X5, черный'
+                    }
+                },
+                {
+                    id: 2,
+                    title: 'Петрова А. - Химчистка',
+                    start: `${today.toISOString().split('T')[0]}T14:00`,
+                    end: `${today.toISOString().split('T')[0]}T18:00`,
+                    backgroundColor: '#ff9800',
+                    borderColor: '#ff9800',
+                    extendedProps: {
+                        id: 2,
+                        client_name: 'Петрова Анна',
+                        client_phone: '+79004445566',
+                        service: 'Химчистка салона',
+                        date: today.toISOString().split('T')[0],
+                        time: '14:00',
+                        price: 8000,
+                        status: 'new',
+                        notes: 'Mercedes C-class, бежевый салон'
+                    }
+                },
+                {
+                    id: 3,
+                    title: 'Сидоров П. - Детейлинг',
+                    start: `${tomorrow.toISOString().split('T')[0]}T11:00`,
+                    end: `${tomorrow.toISOString().split('T')[0]}T16:00`,
+                    backgroundColor: '#ff9800',
+                    borderColor: '#ff9800',
+                    extendedProps: {
+                        id: 3,
+                        client_name: 'Сидоров Петр',
+                        client_phone: '+79007778899',
+                        service: 'Комплексный детейлинг',
+                        date: tomorrow.toISOString().split('T')[0],
+                        time: '11:00',
+                        price: 12000,
+                        status: 'new',
+                        notes: 'Audi Q7, требуется полировка фар'
+                    }
+                }
+            ];
+        }
+        
+        // Закрытие модальных окон при клике вне их
+        window.onclick = function(event) {
+            const modals = ['add-appointment-modal', 'view-appointment-modal'];
+            modals.forEach(modalId => {
+                const modal = document.getElementById(modalId);
+                if (event.target === modal) {
+                    if (modalId === 'add-appointment-modal') closeAddAppointmentModal();
+                    if (modalId === 'view-appointment-modal') closeViewAppointmentModal();
+                }
+            });
+        };
+    </script>
+</body>
+</html>

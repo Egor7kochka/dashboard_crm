@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Детейлинг CRM - Главная</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="sidebar">
+        <div class="logo">
+            <i class="fas fa-car"></i>
+            <h2>Детейлинг CRM</h2>
+        </div>
+        <nav>
+            <a href="/" class="active"><i class="fas fa-home"></i> Главная</a>
+            <a href="/clients"><i class="fas fa-users"></i> Клиенты</a>
+            <a href="/orders"><i class="fas fa-clipboard-list"></i> Заказы</a>
+            <a href="/calendar"><i class="fas fa-calendar-alt"></i> Календарь</a>
+            <a href="/materials"><i class="fas fa-boxes"></i> Склад</a>
+        </nav>
+    </div>
+
+    <div class="main-content">
+        <header>
+            <h1>Главная панель</h1>
+            <div class="user">Администратор</div>
+        </header>
+
+        <div class="stats-container">
+            <div class="stat-card">
+                <div class="stat-icon clients">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div class="stat-info">
+                    <h3 id="total-clients">0</h3>
+                    <p>Клиентов</p>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon orders">
+                    <i class="fas fa-clipboard-list"></i>
+                </div>
+                <div class="stat-info">
+                    <h3 id="active-orders">0</h3>
+                    <p>Заказов в работе</p>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon completed">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="stat-info">
+                    <h3 id="completed-today">0</h3>
+                    <p>Выполнено сегодня</p>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon warning">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div class="stat-info">
+                    <h3 id="low-stock">0</h3>
+                    <p>Мало на складе</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="recent-orders">
+            <h2>Последние заказы</h2>
+            <table id="orders-table">
+                <thead>
+                    <tr>
+                        <th>Клиент</th>
+                        <th>Услуга</th>
+                        <th>Дата</th>
+                        <th>Статус</th>
+                        <th>Цена</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Заполнится через JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+    <script>
+        // Загрузка статистики
+        async function loadStats() {
+            const response = await fetch('/api/stats');
+            const stats = await response.json();
+            
+            document.getElementById('total-clients').textContent = stats.total_clients;
+            document.getElementById('active-orders').textContent = stats.active_orders;
+            document.getElementById('completed-today').textContent = stats.completed_today;
+            document.getElementById('low-stock').textContent = stats.low_stock;
+        }
+        
+        // Загрузка последних заказов
+        async function loadRecentOrders() {
+            const response = await fetch('/api/orders');
+            const orders = await response.json();
+            
+            const tbody = document.querySelector('#orders-table tbody');
+            tbody.innerHTML = '';
+            
+            // Покажем только 5 последних
+            const recent = orders.slice(-5).reverse();
+            
+            recent.forEach(order => {
+                const row = document.createElement('tr');
+                
+                // Цвет статуса
+                let statusClass = '';
+                if (order.status === 'completed') statusClass = 'status-completed';
+                if (order.status === 'in_progress') statusClass = 'status-progress';
+                if (order.status === 'new') statusClass = 'status-new';
+                
+                row.innerHTML = `
+                    <td>${order.client_name}<br><small>${order.client_phone}</small></td>
+                    <td>${order.service}</td>
+                    <td>${order.date} ${order.time}</td>
+                    <td><span class="status ${statusClass}">${order.status}</span></td>
+                    <td>${order.price} ₽</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+        
+        // Загружаем данные при открытии страницы
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStats();
+            loadRecentOrders();
+            
+            // Обновляем каждые 30 секунд
+            setInterval(loadStats, 30000);
+        });
+    </script>
+</body>
+</html>

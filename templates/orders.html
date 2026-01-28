@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Заказы - Детейлинг CRM</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="sidebar">
+        <div class="logo">
+            <i class="fas fa-car"></i>
+            <h2>Детейлинг CRM</h2>
+        </div>
+        <nav>
+            <a href="/"><i class="fas fa-home"></i> Главная</a>
+            <a href="/clients"><i class="fas fa-users"></i> Клиенты</a>
+            <a href="/orders" class="active"><i class="fas fa-clipboard-list"></i> Заказы</a>
+            <a href="/calendar"><i class="fas fa-calendar-alt"></i> Календарь</a>
+            <a href="/materials"><i class="fas fa-boxes"></i> Склад</a>
+        </nav>
+    </div>
+
+    <div class="main-content">
+        <header>
+            <h1>Заказы</h1>
+            <button class="btn-primary" onclick="showAddOrderModal()">
+                <i class="fas fa-plus"></i> Создать заказ
+            </button>
+        </header>
+
+        <div class="filters">
+            <select id="status-filter" onchange="filterOrders()">
+                <option value="all">Все статусы</option>
+                <option value="new">Новые</option>
+                <option value="in_progress">В работе</option>
+                <option value="completed">Завершённые</option>
+            </select>
+            <input type="date" id="date-filter" onchange="filterOrders()">
+        </div>
+
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Клиент</th>
+                    <th>Услуга</th>
+                    <th>Дата и время</th>
+                    <th>Статус</th>
+                    <th>Цена</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody id="orders-table">
+                <!-- Заполнится через JavaScript -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Модальное окно создания заказа -->
+    <div id="add-order-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Создать новый заказ</h3>
+                <span class="close" onclick="closeAddOrderModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="order-form">
+                    <div class="form-group">
+                        <label>Клиент *</label>
+                        <select id="order-client" required>
+                            <option value="">Выберите клиента</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Услуга *</label>
+                        <select id="order-service" required>
+                            <option value="">Выберите услугу</option>
+                            <option value="Полировка кузова">Полировка кузова - от 5000 ₽</option>
+                            <option value="Химчистка салона">Химчистка салона - от 8000 ₽</option>
+                            <option value="Нанесение керамики">Нанесение керамики - от 15000 ₽</option>
+                            <option value="Детейлинг мойка">Детейлинг мойка - от 3000 ₽</option>
+                            <option value="Бронирование фар">Бронирование фар - от 2000 ₽</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Дата *</label>
+                            <input type="date" id="order-date" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Время *</label>
+                            <input type="time" id="order-time" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Цена (₽)</label>
+                        <input type="number" id="order-price" min="0" step="100">
+                    </div>
+                    <div class="form-group">
+                        <label>Примечания</label>
+                        <textarea id="order-notes" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeAddOrderModal()">Отмена</button>
+                <button class="btn-primary" onclick="saveOrder()">Создать заказ</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+    <script>
+        let ordersData = [];
+        let clientsList = [];
+        
+        // Загрузка заказов и клиентов
+        async function loadOrders() {
+            const [ordersRes, clientsRes] = await Promise.all([
+                fetch('/api/orders'),
+                fetch('/api/clients')
+            ]);
+            
+            ordersData = await ordersRes.json();
+            clientsList = await clientsRes.json();
+            
+            renderOrders(ordersData);
+            populateClientSelect();
+        }
+        
+        // Отображение заказов
+        function renderOrders(orders) {
+            const tbody = document.getElementById('orders-table');
+            tbody.innerHTML = '';
+            
+            orders.forEach(order => {
+                const statusClass = `status-${order.status}`;
+                const statusText = {
+                    'new': 'Новый',
+                    'in_progress': 'В работе',
+                    'completed': 'Завершён'
+                }[order.status] || order.status;
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${order.id}</td>
+                    <td>${order.client_name}<br><small>${order.client_phone}</small></td>
+                    <td>${order.service}</td>
+                    <td>${order.date} ${order.time}</td>
+                    <td><span class="status ${statusClass}">${statusText}</span></td>
+                    <td>${order.price} ₽</td>
+                    <td>
+                        <button class="btn-small ${order.status === 'new' ? 'btn-primary' : 'btn-secondary'}" 
+                                onclick="updateOrderStatus(${order.id}, 'in_progress')" 
+                                ${order.status !== 'new' ? 'disabled' : ''}>
+                            <i class="fas fa-play"></i>
+                        </button>
+                        <button class="btn-small ${order.status === 'in_progress' ? 'btn-success' : 'btn-secondary'}" 
+                                onclick="updateOrderStatus(${order.id}, 'completed')" 
+                                ${order.status !== 'in_progress' ? 'disabled' : ''}>
+                            <i class="fas fa-check"></i>
+                        </button>
+                        <button class="btn-small" onclick="editOrder(${order.id})">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+        
+        // Заполнение выпадающего списка клиентов
+        function populateClientSelect() {
+            const select = document.getElementById('order-client');
+            select.innerHTML = '<option value="">Выберите клиента</option>';
+            
+            clientsList.forEach(client => {
+                const option = document.createElement('option');
+                option.value = client.id;
+                option.textContent = `${client.name} (${client.phone})`;
+                select.appendChild(option);
+            });
+        }
+        
+        // Фильтрация заказов
+        function filterOrders() {
+            const status = document.getElementById('status-filter').value;
+            const date = document.getElementById('date-filter').value;
+            
+            let filtered = ordersData;
+            
+            if (status !== 'all') {
+                filtered = filtered.filter(order => order.status === status);
+            }
+            
+            if (date) {
+                filtered = filtered.filter(order => order.date === date);
+            }
+            
+            renderOrders(filtered);
+        }
+        
+        // Показать модальное окно
+        function showAddOrderModal() {
+            // Устанавливаем сегодняшнюю дату
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('order-date').value = today;
+            document.getElementById('order-time').value = '10:00';
+            
+            document.getElementById('add-order-modal').style.display = 'block';
+        }
+        
+        // Закрыть модальное окно
+        function closeAddOrderModal() {
+            document.getElementById('add-order-modal').style.display = 'none';
+            document.getElementById('order-form').reset();
+        }
+        
+        // Сохранить заказ
+        async function saveOrder() {
+            const order = {
+                client_id: document.getElementById('order-client').value,
+                service: document.getElementById('order-service').value,
+                date: document.getElementById('order-date').value,
+                time: document.getElementById('order-time').value,
+                price: document.getElementById('order-price').value || 0,
+                notes: document.getElementById('order-notes').value
+            };
+            
+            if (!order.client_id || !order.service || !order.date || !order.time) {
+                alert('Заполните обязательные поля');
+                return;
+            }
+            
+            const response = await fetch('/api/orders', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(order)
+            });
+            
+            if (response.ok) {
+                closeAddOrderModal();
+                loadOrders();
+                alert('Заказ создан!');
+            }
+        }
+        
+        // Обновить статус заказа
+        async function updateOrderStatus(orderId, newStatus) {
+            await fetch(`/api/orders/${orderId}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: newStatus })
+            });
+            
+            loadOrders();
+        }
+        
+        // Загружаем данные при открытии страницы
+        document.addEventListener('DOMContentLoaded', loadOrders);
+        
+        // Закрыть модальное окно при клике вне его
+        window.onclick = function(event) {
+            const modal = document.getElementById('add-order-modal');
+            if (event.target === modal) {
+                closeAddOrderModal();
+            }
+        };
+    </script>
+</body>
+</html>

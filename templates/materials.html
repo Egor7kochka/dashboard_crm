@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Склад - Детейлинг CRM</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="sidebar">
+        <div class="logo">
+            <i class="fas fa-car"></i>
+            <h2>Детейлинг CRM</h2>
+        </div>
+        <nav>
+            <a href="/"><i class="fas fa-home"></i> Главная</a>
+            <a href="/clients"><i class="fas fa-users"></i> Клиенты</a>
+            <a href="/orders"><i class="fas fa-clipboard-list"></i> Заказы</a>
+            <a href="/calendar"><i class="fas fa-calendar-alt"></i> Календарь</a>
+            <a href="/materials" class="active"><i class="fas fa-boxes"></i> Склад</a>
+        </nav>
+    </div>
+
+    <div class="main-content">
+        <header>
+            <h1>Склад материалов</h1>
+            <button class="btn-primary" onclick="showAddMaterialModal()">
+                <i class="fas fa-plus"></i> Добавить материал
+            </button>
+        </header>
+
+        <div class="filter-tabs">
+            <button class="tab-btn active" onclick="filterMaterials('all')">Все</button>
+            <button class="tab-btn" onclick="filterMaterials('polish')">Полироли</button>
+            <button class="tab-btn" onclick="filterMaterials('wax')">Воски</button>
+            <button class="tab-btn" onclick="filterMaterials('cleaner')">Очистители</button>
+            <button class="tab-btn" onclick="filterMaterials('low')">Мало на складе</button>
+        </div>
+
+        <div class="materials-grid" id="materials-container">
+            <!-- Материалы будут загружаться сюда -->
+        </div>
+    </div>
+
+    <!-- Модальное окно добавления материала -->
+    <div id="add-material-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Добавить материал на склад</h3>
+                <span class="close" onclick="closeAddMaterialModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="material-form">
+                    <div class="form-group">
+                        <label>Название материала *</label>
+                        <input type="text" id="material-name" required placeholder="Например: Полироль абразивная 3M">
+                    </div>
+                    <div class="form-group">
+                        <label>Категория *</label>
+                        <select id="material-category" required>
+                            <option value="">Выберите категорию</option>
+                            <option value="polish">Полироль</option>
+                            <option value="wax">Воск</option>
+                            <option value="cleaner">Очиститель</option>
+                            <option value="coating">Покрытие</option>
+                            <option value="consumables">Расходники</option>
+                            <option value="tools">Инструменты</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Количество *</label>
+                            <input type="number" id="material-quantity" required min="0" step="0.001" value="1">
+                        </div>
+                        <div class="form-group">
+                            <label>Единица измерения</label>
+                            <select id="material-unit">
+                                <option value="шт">шт</option>
+                                <option value="л">л</option>
+                                <option value="кг">кг</option>
+                                <option value="мл">мл</option>
+                                <option value="г">г</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Минимальный остаток *</label>
+                            <input type="number" id="material-min-quantity" required min="0" step="0.001" value="0.5">
+                        </div>
+                        <div class="form-group">
+                            <label>Цена за единицу (₽)</label>
+                            <input type="number" id="material-price" min="0" step="10" value="0">
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeAddMaterialModal()">Отмена</button>
+                <button class="btn-primary" onclick="saveMaterial()">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно списания материала -->
+    <div id="consume-material-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Списание материала</h3>
+                <span class="close" onclick="closeConsumeModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="consume-form">
+                    <div class="form-group">
+                        <label id="consume-material-name">Материал</label>
+                        <input type="hidden" id="consume-material-id">
+                    </div>
+                    <div class="form-group">
+                        <label>Текущий остаток: <span id="current-quantity">0</span> <span id="current-unit">шт</span></label>
+                    </div>
+                    <div class="form-group">
+                        <label>Количество для списания *</label>
+                        <input type="number" id="consume-quantity" required min="0.001" step="0.001" value="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label>Причина списания</label>
+                        <select id="consume-reason">
+                            <option value="order">Для заказа</option>
+                            <option value="waste">Брак/Потери</option>
+                            <option value="test">Тестирование</option>
+                            <option value="other">Другое</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Номер заказа (если для заказа)</label>
+                        <input type="text" id="consume-order-id" placeholder="Например: ORD-123">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeConsumeModal()">Отмена</button>
+                <button class="btn-warning" onclick="consumeMaterial()">Списать</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+    <script>
+        let materialsData = [];
+        let editingMaterialId = null;
+        
+        // Категории материалов с иконками
+        const categoryIcons = {
+            'polish': 'fas fa-spray-can',
+            'wax': 'fas fa-gem',
+            'cleaner': 'fas fa-soap',
+            'coating': 'fas fa-layer-group',
+            'consumables': 'fas fa-tools',
+            'tools': 'fas fa-wrench'
+        };
+        
+        const categoryNames = {
+            'polish': 'Полироли',
+            'wax': 'Воски',
+            'cleaner': 'Очистители',
+            'coating': 'Покрытия',
+            'consumables': 'Расходники',
+            'tools': 'Инструменты'
+        };
+        
+        // Загрузка материалов
+        async function loadMaterials() {
+            try {
+                const response = await fetch('/api/materials');
+                materialsData = await response.json();
+                renderMaterials(materialsData);
+            } catch (error) {
+                console.error('Ошибка загрузки материалов:', error);
+                // Заглушка для демонстрации
+                materialsData = [
+                    {
+                        id: 1,
+                        name: "Полироль абразивная 3M",
+                        category: "polish",
+                        quantity: 2.5,
+                        min_quantity: 1.0,
+                        price: 2500,
+                        unit: "л",
+                        is_low: false
+                    },
+                    {
+                        id: 2,
+                        name: "Воск карнаубский",
+                        category: "wax",
+                        quantity: 0.3,
+                        min_quantity: 0.5,
+                        price: 1800,
+                        unit: "шт",
+                        is_low: true
+                    },
+                    {
+                        id: 3,
+                        name: "Шампунь бесконтактный",
+                        category: "cleaner",
+                        quantity: 8.0,
+                        min_quantity: 2.0,
+                        price: 1200,
+                        unit: "л",
+                        is_low: false
+                    }
+                ];
+                renderMaterials(materialsData);
+            }
+        }
+        
+        // Отображение материалов
+        function renderMaterials(materials) {
+            const container = document.getElementById('materials-container');
+            container.innerHTML = '';
+            
+            if (materials.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-box-open fa-3x"></i>
+                        <h3>Склад пуст</h3>
+                        <p>Добавьте материалы для учета</p>
+                        <button class="btn-primary" onclick="showAddMaterialModal()">
+                            <i class="fas fa-plus"></i> Добавить первый материал
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+            
+            materials.forEach(material => {
+                const card = document.createElement('div');
+                card.className = `material-card ${material.is_low ? 'low-stock' : ''}`;
+                
+                // Получаем иконку для категории
+                const iconClass = categoryIcons[material.category] || 'fas fa-box';
+                const categoryName = categoryNames[material.category] || material.category;
+                
+                // Прогресс бар для наглядности
+                const percentage = Math.min((material.quantity / (material.min_quantity * 2)) * 100, 100);
+                
+                card.innerHTML = `
+                    <div class="material-header">
+                        <div class="material-icon">
+                            <i class="${iconClass}"></i>
+                        </div>
+                        <div class="material-info">
+                            <h3>${material.name}</h3>
+                            <span class="material-category">${categoryName}</span>
+                        </div>
+                        ${material.is_low ? 
+                            '<div class="material-warning"><i class="fas fa-exclamation-triangle"></i> МАЛО!</div>' : 
+                            ''
+                        }
+                    </div>
+                    
+                    <div class="material-stats">
+                        <div class="stat">
+                            <label>Остаток:</label>
+                            <span class="quantity ${material.is_low ? 'low' : ''}">
+                                ${material.quantity} ${material.unit}
+                            </span>
+                        </div>
+                        <div class="stat">
+                            <label>Мин. остаток:</label>
+                            <span>${material.min_quantity} ${material.unit}</span>
+                        </div>
+                        <div class="stat">
+                            <label>Цена:</label>
+                            <span class="price">${material.price} ₽/${material.unit}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${percentage}%"></div>
+                    </div>
+                    
+                    <div class="material-actions">
+                        <button class="btn-small" onclick="editMaterial(${material.id})">
+                            <i class="fas fa-edit"></i> Изменить
+                        </button>
+                        <button class="btn-small btn-success" onclick="showConsumeModal(${material.id}, '${material.name}', ${material.quantity}, '${material.unit}')">
+                            <i class="fas fa-minus"></i> Списать
+                        </button>
+                        <button class="btn-small btn-danger" onclick="deleteMaterial(${material.id})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+        
+        // Фильтрация материалов
+        function filterMaterials(filter) {
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            tabBtns.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            let filtered = materialsData;
+            
+            switch(filter) {
+                case 'polish':
+                    filtered = filtered.filter(m => m.category === 'polish');
+                    break;
+                case 'wax':
+                    filtered = filtered.filter(m => m.category === 'wax');
+                    break;
+                case 'cleaner':
+                    filtered = filtered.filter(m => m.category === 'cleaner');
+                    break;
+                case 'low':
+                    filtered = filtered.filter(m => m.is_low);
+                    break;
+                // 'all' - ничего не фильтруем
+            }
+            
+            renderMaterials(filtered);
+        }
+        
+        // Показать модальное окно добавления
+        function showAddMaterialModal() {
+            editingMaterialId = null;
+            document.getElementById('material-form').reset();
+            document.getElementById('add-material-modal').style.display = 'block';
+        }
+        
+        // Закрыть модальное окно
+        function closeAddMaterialModal() {
+            document.getElementById('add-material-modal').style.display = 'none';
+        }
+        
+        // Сохранить материал
+        async function saveMaterial() {
+            const material = {
+                name: document.getElementById('material-name').value,
+                category: document.getElementById('material-category').value,
+                quantity: parseFloat(document.getElementById('material-quantity').value),
+                min_quantity: parseFloat(document.getElementById('material-min-quantity').value),
+                price: parseFloat(document.getElementById('material-price').value),
+                unit: document.getElementById('material-unit').value
+            };
+            
+            if (!material.name || !material.category) {
+                alert('Заполните обязательные поля');
+                return;
+            }
+            
+            try {
+                let response;
+                if (editingMaterialId) {
+                    // Редактирование существующего
+                    response = await fetch(`/api/materials/${editingMaterialId}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(material)
+                    });
+                } else {
+                    // Создание нового
+                    response = await fetch('/api/materials', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(material)
+                    });
+                }
+                
+                if (response.ok) {
+                    closeAddMaterialModal();
+                    loadMaterials();
+                    alert(editingMaterialId ? 'Материал обновлен!' : 'Материал добавлен!');
+                }
+            } catch (error) {
+                console.error('Ошибка сохранения материала:', error);
+                alert('Ошибка сохранения');
+            }
+        }
+        
+        // Редактировать материал
+        function editMaterial(id) {
+            const material = materialsData.find(m => m.id === id);
+            if (material) {
+                editingMaterialId = id;
+                
+                document.getElementById('material-name').value = material.name;
+                document.getElementById('material-category').value = material.category;
+                document.getElementById('material-quantity').value = material.quantity;
+                document.getElementById('material-min-quantity').value = material.min_quantity;
+                document.getElementById('material-price').value = material.price;
+                document.getElementById('material-unit').value = material.unit;
+                
+                document.getElementById('add-material-modal').style.display = 'block';
+            }
+        }
+        
+        // Удалить материал
+        async function deleteMaterial(id) {
+            if (!confirm('Удалить материал со склада?')) return;
+            
+            try {
+                const response = await fetch(`/api/materials/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    loadMaterials();
+                    alert('Материал удален');
+                }
+            } catch (error) {
+                console.error('Ошибка удаления:', error);
+                alert('Ошибка удаления');
+            }
+        }
+        
+        // Показать модальное окно списания
+        function showConsumeModal(id, name, quantity, unit) {
+            document.getElementById('consume-material-id').value = id;
+            document.getElementById('consume-material-name').textContent = name;
+            document.getElementById('current-quantity').textContent = quantity;
+            document.getElementById('current-unit').textContent = unit;
+            document.getElementById('consume-quantity').max = quantity;
+            document.getElementById('consume-quantity').value = Math.min(0.1, quantity);
+            
+            document.getElementById('consume-material-modal').style.display = 'block';
+        }
+        
+        // Закрыть окно списания
+        function closeConsumeModal() {
+            document.getElementById('consume-material-modal').style.display = 'none';
+        }
+        
+        // Списать материал
+        async function consumeMaterial() {
+            const materialId = document.getElementById('consume-material-id').value;
+            const quantity = parseFloat(document.getElementById('consume-quantity').value);
+            const reason = document.getElementById('consume-reason').value;
+            const orderId = document.getElementById('consume-order-id').value;
+            
+            if (!quantity || quantity <= 0) {
+                alert('Введите количество для списания');
+                return;
+            }
+            
+            try {
+                // Находим материал
+                const material = materialsData.find(m => m.id == materialId);
+                if (!material) {
+                    alert('Материал не найден');
+                    return;
+                }
+                
+                if (quantity > material.quantity) {
+                    alert('Нельзя списать больше, чем есть на складе');
+                    return;
+                }
+                
+                // Обновляем количество
+                const newQuantity = material.quantity - quantity;
+                
+                const response = await fetch(`/api/materials/${materialId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ quantity: newQuantity })
+                });
+                
+                if (response.ok) {
+                    closeConsumeModal();
+                    loadMaterials();
+                    
+                    // Можно здесь добавить запись в историю списаний
+                    console.log(`Списано: ${quantity} ${material.unit} ${material.name}, причина: ${reason}`);
+                    alert(`Списано ${quantity} ${material.unit} материала "${material.name}"`);
+                }
+            } catch (error) {
+                console.error('Ошибка списания:', error);
+                alert('Ошибка списания');
+            }
+        }
+        
+        // Загружаем материалы при открытии страницы
+        document.addEventListener('DOMContentLoaded', loadMaterials);
+        
+        // Закрыть модальные окна при клике вне их
+        window.onclick = function(event) {
+            const modals = ['add-material-modal', 'consume-material-modal'];
+            modals.forEach(modalId => {
+                const modal = document.getElementById(modalId);
+                if (event.target === modal) {
+                    if (modalId === 'add-material-modal') closeAddMaterialModal();
+                    if (modalId === 'consume-material-modal') closeConsumeModal();
+                }
+            });
+        };
+    </script>
+</body>
+</html>

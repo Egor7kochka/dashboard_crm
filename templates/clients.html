@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Клиенты - Детейлинг CRM</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="sidebar">
+        <div class="logo">
+            <i class="fas fa-car"></i>
+            <h2>Детейлинг CRM</h2>
+        </div>
+        <nav>
+            <a href="/"><i class="fas fa-home"></i> Главная</a>
+            <a href="/clients" class="active"><i class="fas fa-users"></i> Клиенты</a>
+            <a href="/orders"><i class="fas fa-clipboard-list"></i> Заказы</a>
+            <a href="/calendar"><i class="fas fa-calendar-alt"></i> Календарь</a>
+            <a href="/materials"><i class="fas fa-boxes"></i> Склад</a>
+        </nav>
+    </div>
+
+    <div class="main-content">
+        <header>
+            <h1>Клиенты</h1>
+            <button class="btn-primary" onclick="showAddClientModal()">
+                <i class="fas fa-plus"></i> Добавить клиента
+            </button>
+        </header>
+
+        <div class="search-bar">
+            <input type="text" id="search-client" placeholder="Поиск по имени или телефону..." 
+                   oninput="searchClients()">
+        </div>
+
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Имя</th>
+                    <th>Телефон</th>
+                    <th>Email</th>
+                    <th>Автомобиль</th>
+                    <th>Дата регистрации</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody id="clients-table">
+                <!-- Заполнится через JavaScript -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Модальное окно добавления клиента -->
+    <div id="add-client-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Добавить нового клиента</h3>
+                <span class="close" onclick="closeAddClientModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="client-form">
+                    <div class="form-group">
+                        <label>Имя *</label>
+                        <input type="text" id="client-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Телефон *</label>
+                        <input type="text" id="client-phone" required placeholder="+79001112233">
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="client-email">
+                    </div>
+                    <div class="form-group">
+                        <label>Марка автомобиля</label>
+                        <input type="text" id="client-car-brand">
+                    </div>
+                    <div class="form-group">
+                        <label>Модель автомобиля</label>
+                        <input type="text" id="client-car-model">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeAddClientModal()">Отмена</button>
+                <button class="btn-primary" onclick="saveClient()">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+    <script>
+        let clientsData = [];
+        
+        // Загрузка клиентов
+        async function loadClients() {
+            const response = await fetch('/api/clients');
+            clientsData = await response.json();
+            renderClients(clientsData);
+        }
+        
+        // Отображение клиентов в таблице
+        function renderClients(clients) {
+            const tbody = document.getElementById('clients-table');
+            tbody.innerHTML = '';
+            
+            clients.forEach(client => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${client.id}</td>
+                    <td>${client.name}</td>
+                    <td>${client.phone}</td>
+                    <td>${client.email || '-'}</td>
+                    <td>${client.car || '-'}</td>
+                    <td>${client.created_at}</td>
+                    <td>
+                        <button class="btn-small" onclick="editClient(${client.id})">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn-small btn-danger" onclick="deleteClient(${client.id})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+        
+        // Поиск клиентов
+        function searchClients() {
+            const search = document.getElementById('search-client').value.toLowerCase();
+            const filtered = clientsData.filter(client => 
+                client.name.toLowerCase().includes(search) || 
+                client.phone.toLowerCase().includes(search)
+            );
+            renderClients(filtered);
+        }
+        
+        // Показать модальное окно
+        function showAddClientModal() {
+            document.getElementById('add-client-modal').style.display = 'block';
+        }
+        
+        // Закрыть модальное окно
+        function closeAddClientModal() {
+            document.getElementById('add-client-modal').style.display = 'none';
+            document.getElementById('client-form').reset();
+        }
+        
+        // Сохранить клиента
+        async function saveClient() {
+            const client = {
+                name: document.getElementById('client-name').value,
+                phone: document.getElementById('client-phone').value,
+                email: document.getElementById('client-email').value,
+                car_brand: document.getElementById('client-car-brand').value,
+                car_model: document.getElementById('client-car-model').value
+            };
+            
+            if (!client.name || !client.phone) {
+                alert('Заполните обязательные поля (Имя и Телефон)');
+                return;
+            }
+            
+            const response = await fetch('/api/clients', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(client)
+            });
+            
+            if (response.ok) {
+                closeAddClientModal();
+                loadClients();
+                alert('Клиент добавлен!');
+            }
+        }
+        
+        // Удалить клиента
+        async function deleteClient(id) {
+            if (!confirm('Удалить клиента?')) return;
+            
+            await fetch(`/api/clients/${id}`, { method: 'DELETE' });
+            loadClients();
+        }
+        
+        // Редактировать клиента (упрощенная версия)
+        function editClient(id) {
+            const client = clientsData.find(c => c.id === id);
+            if (client) {
+                document.getElementById('client-name').value = client.name;
+                document.getElementById('client-phone').value = client.phone;
+                document.getElementById('client-email').value = client.email || '';
+                
+                // Разделяем марку и модель
+                if (client.car && client.car !== '-') {
+                    const parts = client.car.split(' ');
+                    document.getElementById('client-car-brand').value = parts[0] || '';
+                    document.getElementById('client-car-model').value = parts.slice(1).join(' ') || '';
+                }
+                
+                showAddClientModal();
+            }
+        }
+        
+        // Загружаем клиентов при открытии страницы
+        document.addEventListener('DOMContentLoaded', loadClients);
+        
+        // Закрыть модальное окно при клике вне его
+        window.onclick = function(event) {
+            const modal = document.getElementById('add-client-modal');
+            if (event.target === modal) {
+                closeAddClientModal();
+            }
+        };
+    </script>
+</body>
+</html>
