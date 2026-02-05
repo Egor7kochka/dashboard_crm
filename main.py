@@ -121,13 +121,13 @@ def delete_client(id):
     db.session.commit()
     return jsonify({'message': 'Клиент удален'})
 
-# ========== API ДЛЯ ЗАКАЗОВ ==========
 @app.route('/api/orders', methods=['GET'])
 def get_orders():
     orders = Order.query.all()
     result = []
     for order in orders:
-        client = Client.query.get(order.client_id)
+        # ИЗМЕНЕНИЕ: используем backref client_ref вместо прямого запроса
+        client = order.client_ref  # Теперь получаем клиента через relationship
         result.append({
             'id': order.id,
             'client_name': client.name if client else 'Неизвестно',

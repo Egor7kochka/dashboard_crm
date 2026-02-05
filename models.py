@@ -10,11 +10,19 @@ class Client(db.Model):
     car_model = db.Column(db.String(50))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
-    orders = db.relationship('Order', backref='client', lazy=True)
+    # ИЗМЕНЕНИЕ 1: Добавляем каскадное удаление
+    orders = db.relationship('Order', 
+                           backref='client_ref', 
+                           cascade='all, delete-orphan',
+                           passive_deletes=True,
+                           lazy=True)
 
 class Order(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    client_id = db.Column(db.Integer, db.ForeignKey('client.id'), nullable=False)
+    # ИЗМЕНЕНИЕ 2: Добавляем ondelete='CASCADE'
+    client_id = db.Column(db.Integer, 
+                         db.ForeignKey('client.id', ondelete='CASCADE'), 
+                         nullable=False)
     service = db.Column(db.String(200), nullable=False)  # Полировка, химчистка
     scheduled_date = db.Column(db.String(20))  # "2024-05-20"
     scheduled_time = db.Column(db.String(10))  # "14:30"
